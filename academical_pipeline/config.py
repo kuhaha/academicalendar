@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     max_concurrency: int = Field(default=5, ge=1, le=20)
     pdf_render_dpi: int = Field(default=200, ge=100, le=300)
     pdf_max_pages: int = Field(default=12, ge=1, le=50)
-    clustering_batch_size: int = Field(default=60, ge=10, le=150)
+    clustering_batch_size: int = Field(default=20, ge=5, le=80)
     min_universities_for_new_type: int = Field(
         default=2,
         ge=1,
