@@ -1,7 +1,18 @@
+```shell
+# install dependencies and `academical` cli
+(.venv-academical) pip install -e ".[dev]" 
 
-(.venv-academical) pip install -e ".[dev]"  
+# SQLiteテーブルの初期化と初期マスタ投入
 (.venv-academical) academical_cli init
 
+# HTML/PDFから学年暦イベントを抽出してDB保存
+(.venv-academical) academical_cli extact --manifest data/universities_2026.csv --year 2026 --concurrency 3
+
+# 未分類イベントの表現正規化・マッピング実行
+(.venv-academical) academical_cli academical_cli normalize --dry-run
+(.venv-academical) academical_cli academical_cli normalize
+
+```
 
 ```shell
 academical2026/
