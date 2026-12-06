@@ -22,6 +22,7 @@ from academical_pipeline.db.models import (
 )
 from academical_pipeline.pipelines.extract_runner import CalendarBatchRunner, CalendarTask
 from academical_pipeline.pipelines.normalize_runner import NormalizationRunner
+from academical_pipeline.ingestion.staging import write_staging_markdown
 
 logger = logging.getLogger("academical_pipeline")
 
@@ -52,9 +53,43 @@ def cmd_init(args: argparse.Namespace, settings: Settings) -> int:
     logger.info("DB初期化および標準行事マスタ（%d件）の投入が完了しました。", len(seed_items))
     return 0
 
+# ---------------------------------------------------------
+# サブコマンド 2: HTML/PDFを中間 Markdownに変換するバッチ (prepare)
+# ---------------------------------------------------------
+def cmd_prepare(args: argparse.Namespace, settings: Settings) -> int:
+    if args.manifest:
+        tasks = _load_tasks_from_manifest(Path(args.manifest), args.year)
+    else:
+        tasks = _discover_tasks_from_dir(settings.raw_dir, args.year)
+
+    if not tasks:
+        logger.warning("変換対象のファイルが見つかりませんでした。")
+        return 0
+
+    written = 0
+    failed = 0
+    for task in tasks:
+        try:
+            md_path = write_staging_markdown(
+                raw_file_path=task.local_file_path,
+                staging_dir=settings.staging_dir,
+                university_code=task.university_code,
+                university_name=task.university_name,
+                academic_year=task.academic_year,
+                source_url=task.source_url,
+                overwrite=args.overwrite,
+            )
+            logger.info("[STAGED] %s(%d) -> %s", task.university_code, task.academic_year, md_path)
+            written += 1
+        except Exception as exc:
+            logger.error("[PREPARE-ERROR] %s(%d): %s", task.university_code, task.academic_year, exc)
+            failed += 1
+
+    print(f"\n[前処理結果] 対象={len(tasks)} | 出力/スキップ={written} | 失敗={failed}")
+    return 1 if failed > 0 else 0
 
 # ---------------------------------------------------------
-# サブコマンド 2: 学年暦の構造化抽出バッチ (extract)
+# サブコマンド 3: 学年暦の構造化抽出バッチ (extract)
 # ---------------------------------------------------------
 def _discover_tasks_from_dir(raw_dir: Path, target_year: int | None) -> list[CalendarTask]:
     """data/raw/{university_code}/{year}/{file} 構造からタスクを自動検出"""
@@ -136,7 +171,7 @@ def cmd_extract(args: argparse.Namespace, settings: Settings) -> int:
 
 
 # ---------------------------------------------------------
-# サブコマンド 3: 表記ゆれ正規化・名寄せバッチ (normalize)
+# サブコマンド 4: 表記ゆれ正規化・名寄せバッチ (normalize)
 # ---------------------------------------------------------
 def cmd_normalize(args: argparse.Namespace, settings: Settings) -> int:
     session_factory = _build_session_factory(settings)
@@ -157,7 +192,7 @@ def cmd_normalize(args: argparse.Namespace, settings: Settings) -> int:
 
 
 # ---------------------------------------------------------
-# サブコマンド 4: DB格納状況・品質監査サマリ (status)
+# サブコマンド 5: DB格納状況・品質監査サマリ (status)
 # ---------------------------------------------------------
 def cmd_status(_args: argparse.Namespace, settings: Settings) -> int:
     session_factory = _build_session_factory(settings)
@@ -198,7 +233,7 @@ def cmd_status(_args: argparse.Namespace, settings: Settings) -> int:
 # ---------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="calendar-db",
+        prog="academical_cli",
         description="大学学年暦データの収集・構造化抽出・名寄せ管理CLI",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="詳細ログを表示")
@@ -208,6 +243,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_init = subparsers.add_parser("init", help="SQLiteテーブルの初期化と初期マスタ投入")
     p_init.add_argument("--seed-file", type=str, default=None, help="初期マスタJSONのパス")
     p_init.set_defaults(func=cmd_init)
+
+    # prepare
+    p_prep = subparsers.add_parser("prepare", help="HTML/PDFをレビュー用の中間Markdownへ変換")
+    p_prep.add_argument("--manifest", type=str, default=None, help="対象リストCSVのパス")
+    p_prep.add_argument("--year", type=int, default=None, help="特定年度のみ処理（例: 2026）")
+    p_prep.add_argument("--overwrite", action="store_true", help="レビュー済みMarkdownも強制上書き")
+    p_prep.set_defaults(func=cmd_prepare)
 
     # extract
     p_ext = subparsers.add_parser("extract", help="HTML/PDFから学年暦イベントを抽出してDB保存")

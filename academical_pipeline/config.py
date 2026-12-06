@@ -54,6 +54,11 @@ class Settings(BaseSettings):
 
     @computed_field
     @property
+    def staging_dir(self) -> Path:
+        return self.data_dir / "staging"
+
+    @computed_field
+    @property
     def db_dir(self) -> Path:
         return self.data_dir / "db"
 

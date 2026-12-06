@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-import fitz
+import pymupdf as fitz
 import pymupdf4llm
 from bs4 import BeautifulSoup
 from markdownify import markdownify as md
