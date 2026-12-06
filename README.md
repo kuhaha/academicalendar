@@ -9,7 +9,9 @@
 (.venv-academical) academical_cli extact --manifest data/universities_2026.csv --year 2026 --concurrency 3
 
 # 未分類イベントの表現正規化・マッピング実行
+#[分析のみ]
 (.venv-academical) academical_cli academical_cli normalize --dry-run
+#[分析＆DBへ書き込み]
 (.venv-academical) academical_cli academical_cli normalize
 
 ```
